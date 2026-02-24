@@ -2,24 +2,80 @@ package com.example.assetSnap.data.local.dao
 
 import androidx.room.*
 import com.example.assetSnap.data.local.entity.AccountEntity
+import com.example.assetSnap.data.local.entity.CategoryEntity
+import com.example.assetSnap.data.local.entity.ChangeLogEntity
+import com.example.assetSnap.data.local.entity.ProviderEntity
 import com.example.assetSnap.data.local.entity.SnapshotEntity
+import com.example.assetSnap.data.local.model.AccountDashboardItem
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AssetDao {
-    @Query("SELECT * FROM accounts")
-    fun getAllAccounts(): Flow<List<AccountEntity>>
 
-    @Insert
-    suspend fun insertAccount(account: AccountEntity)
-
-    @Insert
-    suspend fun insertSnapshot(snapshot: SnapshotEntity)
-
+    // ==========================================
+    // 核心联合查询：供首页 Dashboard 直接使用
+    // ==========================================
     @Query("""
-        SELECT s.* FROM snapshots s
-        INNER JOIN (SELECT accountId, MAX(recordTime) as maxT FROM snapshots GROUP BY accountId) latest
-        ON s.accountId = latest.accountId AND s.recordTime = latest.maxT
+        SELECT 
+            a.id AS accountId,
+            a.displayName,
+            a.lastFourDigits,
+            a.totalLimit,
+            c.id AS categoryId,
+            c.name AS categoryName,
+            c.isDebt,
+            p.code AS providerCode,
+            p.name AS providerName,
+            p.brandColor,
+            p.logoRes,
+            s.amount AS currentBalance,
+            s.recordTime AS lastUpdateTime
+        FROM accounts a
+        INNER JOIN categories c ON a.categoryId = c.id
+        INNER JOIN providers p ON a.providerCode = p.code
+        LEFT JOIN (
+            -- 子查询：找出每个账户时间最晚的一条快照
+            SELECT s1.accountId, s1.amount, s1.recordTime 
+            FROM snapshots s1
+            INNER JOIN (
+                SELECT accountId, MAX(recordTime) as maxTime 
+                FROM snapshots 
+                GROUP BY accountId
+            ) s2 ON s1.accountId = s2.accountId AND s1.recordTime = s2.maxTime
+        ) s ON a.id = s.accountId
+        ORDER BY c.`order` ASC, a.createTime DESC
     """)
-    fun getLatestSnapshots(): Flow<List<SnapshotEntity>>
+    fun getDashboardAccounts(): Flow<List<AccountDashboardItem>>
+
+    // ==========================================
+    // 基础插入与查询方法
+    // ==========================================
+
+    // --- Category (分类) ---
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCategory(category: CategoryEntity): Long
+
+    @Query("SELECT * FROM categories ORDER BY `order` ASC")
+    fun getAllCategories(): Flow<List<CategoryEntity>>
+
+    // --- Account (账户) ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAccount(account: AccountEntity): Long
+
+    // --- Snapshot (快照) ---
+    @Insert
+    suspend fun insertSnapshot(snapshot: SnapshotEntity): Long
+
+    // --- ChangeLog (变动记录) ---
+    @Insert
+    suspend fun insertChangeLog(changeLog: ChangeLogEntity)
+    @Query("SELECT amount FROM snapshots WHERE accountId = :id ORDER BY recordTime DESC LIMIT 1")
+    suspend fun getLatestBalance(id: Long): Double?
+
+    // ---Provider 发行商
+    @Query("SELECT * FROM providers")
+    fun getAllProviders(): Flow<List<ProviderEntity>>
+    // --- Provider (发行机构) ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProvider(provider: ProviderEntity)
 }

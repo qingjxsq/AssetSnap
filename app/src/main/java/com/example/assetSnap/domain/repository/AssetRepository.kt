@@ -1,32 +1,45 @@
 package com.example.assetSnap.domain.repository
 
-import com.example.assetSnap.domain.model.Account
-import com.example.assetSnap.domain.model.AccountType
+import com.example.assetSnap.domain.model.Category
+import com.example.assetSnap.domain.model.Provider
 import kotlinx.coroutines.flow.Flow
 
+// 供首页展示的复合业务模型
+data class DashboardAccount(
+    val accountId: Long,
+    val displayName: String,
+    val providerCode: String,
+    val lastFourDigits: String?,
+    val totalLimit: Double?,
+    val category: Category,
+    val provider: Provider,
+    val currentBalance: Double // 如果没有快照则为 0.0
+)
+
 interface AssetRepository {
+    // 获取首页账户列表
+    fun getDashboardAccounts(): Flow<List<DashboardAccount>>
 
-    // 1. 获取所有账户及其最新余额贡献值 (Pair 结构方便 UI 直接显示)
-    // 这里的 Double 是该账户对净资产的贡献值（资产为正，负债为负）
-    fun getAccountsWithBalance(): Flow<List<Pair<Account, Double>>>
+    // 获取所有分类（用于添加账户时选择）
+    fun getAllCategories(): Flow<List<Category>>
 
-    // 2. 添加新账户 (参数增加，适配混合建模)
+
+    // 添加账户
     suspend fun addAccount(
-        name: String,
-        type: AccountType,
-        providerCode: String,
+        categoryId: Long,
+        providerCode: String, // 依然使用 code 进行关联
+        displayName: String,
         lastFourDigits: String?,
-        // 信用卡特有参数，非必填
-        creditLimit: Double? = null,
-        billingDay: Int? = null,
-        repaymentDay: Int? = null
+        totalLimit: Double?
     )
-
-    // 3. 录入新的余额快照
-    // 注意：这里的 contribution 应该是经过逻辑计算后的“贡献值”
-    // 建议在 ViewModel 或 Repository 实现类中完成计算（可用额度 - 总额度 = 贡献值）
-    suspend fun updateBalance(accountId: Long, contribution: Double)
-
-    // 4. (可选) 删除账户及其所有历史快照
-    suspend fun deleteAccount(accountId: Long)
+    fun getAllProviders(): Flow<List<Provider>>
+    suspend fun addProvider(name: String)
+    // 录入余额快照（同时自动生成变动记录）
+    suspend fun updateBalance(
+        accountId: Long,
+        newBalance: Double,
+        tag: String? = null,
+        note: String? = null
+    )
+    suspend fun addCategory(name: String, isDebt: Boolean)
 }

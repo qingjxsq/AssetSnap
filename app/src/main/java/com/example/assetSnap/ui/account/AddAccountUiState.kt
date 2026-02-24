@@ -1,14 +1,9 @@
 package com.example.assetSnap.ui.account
 
-import com.example.assetSnap.domain.model.AccountType
-
 data class AddAccountUiState(
-    val name: String = "",
-    val type: AccountType = AccountType.SAVINGS,
-    val providerCode: String = "CMB", // 默认招行
+    val displayName: String = "",   // 用户自定义名称，如“老婆的工资卡”
+    val categoryId: Long = 1L,      // 关联的分类 ID（默认先给 1）
+    val providerCode: String = "CMB",
     val lastFourDigits: String = "",
-    // 信用卡特有
-    val creditLimit: String = "",
-    val billingDay: String = "",
-    val repaymentDay: String = ""
+    val totalLimit: String = ""     // 取代了 creditLimit，现在既可以存信用卡额度，也可以存借出的本金
 )

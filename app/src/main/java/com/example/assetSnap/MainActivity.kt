@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import com.example.assetSnap.data.local.AppDatabase
 import com.example.assetSnap.data.repository.AssetRepositoryImpl
+import com.example.assetSnap.domain.repository.DashboardAccount
 import com.example.assetSnap.ui.main.MainViewModel
 import com.example.assetSnap.ui.main.MainScreen
 import com.example.assetSnap.ui.account.AddAccountScreen
@@ -27,7 +28,9 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var currentScreen by remember { mutableStateOf("main") }
                 val uiState by viewModel.uiState.collectAsState()
-                var selectedAccount by remember { mutableStateOf<com.example.assetSnap.domain.model.Account?>(null) }
+                var selectedAccount by remember { mutableStateOf<DashboardAccount?>(null) }
+                val categories by viewModel.categories.collectAsState()
+                val providers by viewModel.providers.collectAsState()
                 Box {
                     when (currentScreen) {
                         "main" -> MainScreen(
@@ -37,10 +40,15 @@ class MainActivity : ComponentActivity() {
                         )
 
                         "add" -> AddAccountScreen(
+                            categories = categories, // 新增：传入分类数据
+                            providers = providers,
                             onBack = { currentScreen = "main" },
                             onSave = { state ->
                                 viewModel.saveAccount(state)
                                 currentScreen = "main"
+                            },
+                            onAddProvider = { newName ->          // <--- 新增这行对接
+                                viewModel.addProvider(newName)
                             }
                         )
                     }
@@ -50,7 +58,8 @@ class MainActivity : ComponentActivity() {
                         BalanceEntrySheet(
                             account = account,
                             onConfirm = { contribution ->
-                                viewModel.updateBalance(account.id, contribution)
+                                // 关键修改：将 account.id 改为 account.accountId
+                                viewModel.updateBalance(account.accountId, contribution)
                                 selectedAccount = null // 关闭弹窗
                             },
                             onDismiss = { selectedAccount = null }
