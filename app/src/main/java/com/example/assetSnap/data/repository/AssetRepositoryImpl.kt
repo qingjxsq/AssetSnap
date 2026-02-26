@@ -15,26 +15,29 @@ import kotlinx.coroutines.flow.map
 class AssetRepositoryImpl(private val dao: AssetDao) : AssetRepository {
 
     override fun getDashboardAccounts(): Flow<List<DashboardAccount>> {
-        // 将 DAO 返回的 POJO (AccountDashboardItem) 映射为 Domain 层的 DashboardAccount
         return dao.getDashboardAccounts().map { items ->
             items.map { item ->
                 DashboardAccount(
                     accountId = item.accountId,
                     displayName = item.displayName,
-                    providerCode = item.providerCode,
                     lastFourDigits = item.lastFourDigits,
                     totalLimit = item.totalLimit,
+
+                    // 1. 安全组装 Category (查不到就归入'未分类')
                     category = Category(
                         id = item.categoryId,
-                        name = item.categoryName,
-                        isDebt = item.isDebt
+                        name = item.categoryName ?: "未分类",
+                        isDebt = item.isDebt ?: false
                     ),
+
+                    // 2. 安全组装 Provider (查不到就给个灰色兜底)
                     provider = Provider(
-                        code = item.providerCode,
-                        name = item.providerName,
-                        brandColor = item.brandColor,
-                        logoRes = item.logoRes
+                        code = item.providerCode ?: "UNKNOWN",
+                        name = item.providerName ?: "未知机构",
+                        brandColor = item.brandColor ?: "#9E9E9E", // 默认灰色
+                        logoRes = item.logoRes ?: "ic_default"
                     ),
+
                     currentBalance = item.currentBalance ?: 0.0
                 )
             }
@@ -79,8 +82,8 @@ class AssetRepositoryImpl(private val dao: AssetDao) : AssetRepository {
     }
     override suspend fun addAccount(
         categoryId: Long,
-        displayName: String,
-        providerCode: String,
+        displayName: String,   // 👈 确保和接口顺序一致
+        providerCode: String,  // 👈 确保和接口顺序一致
         lastFourDigits: String?,
         totalLimit: Double?
     ) {
@@ -128,5 +131,18 @@ class AssetRepositoryImpl(private val dao: AssetDao) : AssetRepository {
         // order 可以简单地设为一个较大的数字，排在最后
         val entity = CategoryEntity(name = name, isDebt = isDebt, order = 99)
         dao.insertCategory(entity)
+    }
+    override fun getChangeLogs(accountId: Long): Flow<List<com.example.assetSnap.domain.model.ChangeLog>> {
+        return dao.getChangeLogsByAccount(accountId).map { entities ->
+            entities.map { entity ->
+                com.example.assetSnap.domain.model.ChangeLog(
+                    id = entity.id,
+                    diffAmount = entity.diffAmount,
+                    tag = entity.tag ?: "资金变动",
+                    note = entity.note,
+                    timestamp = entity.timestamp
+                )
+            }
+        }
     }
 }

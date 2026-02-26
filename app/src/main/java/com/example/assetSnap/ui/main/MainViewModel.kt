@@ -68,5 +68,9 @@ class MainViewModel(private val repository: AssetRepository) : ViewModel() {
             repository.addProvider(name)
         }
     }
+    // 在 MainViewModel 类中追加：
+    fun getChangeLogs(accountId: Long): kotlinx.coroutines.flow.Flow<List<com.example.assetSnap.domain.model.ChangeLog>> {
+        return repository.getChangeLogs(accountId)
+    }
 }
 

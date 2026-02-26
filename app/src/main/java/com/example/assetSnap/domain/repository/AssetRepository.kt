@@ -1,19 +1,21 @@
 package com.example.assetSnap.domain.repository
 
 import com.example.assetSnap.domain.model.Category
+import com.example.assetSnap.domain.model.ChangeLog
 import com.example.assetSnap.domain.model.Provider
 import kotlinx.coroutines.flow.Flow
 
 // 供首页展示的复合业务模型
+// 供首页展示的复合业务模型
 data class DashboardAccount(
     val accountId: Long,
     val displayName: String,
-    val providerCode: String,
+    // ⚠️ 注意：这里千万不要再写 val providerCode: String 了！它已经被下面的 provider 替代了
     val lastFourDigits: String?,
     val totalLimit: Double?,
     val category: Category,
-    val provider: Provider,
-    val currentBalance: Double // 如果没有快照则为 0.0
+    val provider: Provider, // 核心：现在直接持有 Provider 对象
+    val currentBalance: Double
 )
 
 interface AssetRepository {
@@ -27,8 +29,8 @@ interface AssetRepository {
     // 添加账户
     suspend fun addAccount(
         categoryId: Long,
-        providerCode: String, // 依然使用 code 进行关联
-        displayName: String,
+        displayName: String,   // 👈 确保 displayName 在前面
+        providerCode: String,  // 👈 providerCode 在后面
         lastFourDigits: String?,
         totalLimit: Double?
     )
@@ -42,4 +44,6 @@ interface AssetRepository {
         note: String? = null
     )
     suspend fun addCategory(name: String, isDebt: Boolean)
+    // 新增：获取某个账户的历史流水
+    fun getChangeLogs(accountId: Long): Flow<List<com.example.assetSnap.domain.model.ChangeLog>>
 }

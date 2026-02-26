@@ -31,10 +31,9 @@ interface AssetDao {
             s.amount AS currentBalance,
             s.recordTime AS lastUpdateTime
         FROM accounts a
-        INNER JOIN categories c ON a.categoryId = c.id
-        INNER JOIN providers p ON a.providerCode = p.code
+        LEFT JOIN categories c ON a.categoryId = c.id   -- 【修改点1】改为 LEFT JOIN
+        LEFT JOIN providers p ON a.providerCode = p.code -- 【修改点2】改为 LEFT JOIN
         LEFT JOIN (
-            -- 子查询：找出每个账户时间最晚的一条快照
             SELECT s1.accountId, s1.amount, s1.recordTime 
             FROM snapshots s1
             INNER JOIN (
@@ -45,7 +44,7 @@ interface AssetDao {
         ) s ON a.id = s.accountId
         ORDER BY c.`order` ASC, a.createTime DESC
     """)
-    fun getDashboardAccounts(): Flow<List<AccountDashboardItem>>
+    fun getDashboardAccounts(): kotlinx.coroutines.flow.Flow<List<com.example.assetSnap.data.local.model.AccountDashboardItem>>
 
     // ==========================================
     // 基础插入与查询方法
@@ -78,4 +77,8 @@ interface AssetDao {
     // --- Provider (发行机构) ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProvider(provider: ProviderEntity)
+
+    // --- ChangeLog 查询 ---
+    @Query("SELECT * FROM change_logs WHERE accountId = :accountId ORDER BY timestamp DESC")
+    fun getChangeLogsByAccount(accountId: Long): kotlinx.coroutines.flow.Flow<List<com.example.assetSnap.data.local.entity.ChangeLogEntity>>
 }

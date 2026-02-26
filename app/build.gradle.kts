@@ -62,7 +62,7 @@ dependencies {
 
     // Optional - Add window size utils
     implementation(libs.androidx.compose.adaptive)
-
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.room.runtime)
